@@ -2,9 +2,11 @@ import { Wllama } from "./vendor/wllama/esm/index.js";
 
 const MODEL_URL =
   "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf";
+const MODEL_BYTES = 639446688;
 
 const setup = document.querySelector("#setup");
 const chat = document.querySelector("#chat");
+const composer = document.querySelector("#composer");
 const downloadButton = document.querySelector("#download");
 const progress = document.querySelector("#progress");
 const progressText = document.querySelector("#progressText");
@@ -18,15 +20,39 @@ const newChatButton = document.querySelector("#newChat");
 const showThink = document.querySelector("#showThink");
 const engineLine = document.querySelector("#engineLine");
 const logEl = document.querySelector("#log");
+const settings = document.querySelector("#settings");
+const openSettings = document.querySelector("#openSettings");
+const closeSettings = document.querySelector("#closeSettings");
 
 const messages = [];
 let wllama = null;
 let busy = false;
 let abort = null;
 let mode = "Starting";
+let retriedSafe = false;
 
 function log(line) {
   logEl.textContent = (logEl.textContent + line + "\n").slice(-8000);
+}
+
+function isMobile() {
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
+// Phone GPUs and multi-thread WebAssembly have both produced random tokens
+// in Chrome on Android. The safe path is one CPU thread and no graphics chip.
+function loadPlan() {
+  if (isMobile()) {
+    return { n_gpu_layers: 0, n_threads: 1, flash_attn: false, label: "processor, one thread" };
+  }
+  const gpu = typeof navigator.gpu === "object" && navigator.gpu;
+  const threads = window.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+  return {
+    n_gpu_layers: gpu ? 999 : 0,
+    n_threads: threads,
+    flash_attn: false,
+    label: gpu ? "graphics chip" : "processor",
+  };
 }
 
 function visibleReply(raw, show) {
@@ -58,36 +84,88 @@ function dropPartial(text, tag) {
   return text;
 }
 
+function looksBroken(text) {
+  const words = text.trim().split(/\s+/).filter((word) => word.length > 1);
+  if (words.length < 12) return false;
+  let good = 0;
+  for (const word of words) {
+    const core = word.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "");
+    if (/^[A-Za-z]{2,}$/.test(core)) good += 1;
+  }
+  return good / words.length < 0.4;
+}
+
+function appendMarkdown(parent, source) {
+  const parts = source.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.startsWith("**") && part.endsWith("**")) {
+      const strong = document.createElement("strong");
+      strong.textContent = part.slice(2, -2);
+      parent.append(strong);
+    } else if (part.startsWith("`") && part.endsWith("`")) {
+      const code = document.createElement("code");
+      code.textContent = part.slice(1, -1);
+      parent.append(code);
+    } else if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      const em = document.createElement("em");
+      em.textContent = part.slice(1, -1);
+      parent.append(em);
+    } else {
+      parent.append(document.createTextNode(part));
+    }
+  }
+}
+
+function formatStats(message) {
+  if (!message.stats || !message.stats.tokens) return "";
+  const bits = [`${message.stats.tokens} token${message.stats.tokens === 1 ? "" : "s"}`];
+  if (message.stats.perSec) bits.push(`${message.stats.perSec.toFixed(1)} tokens/sec`);
+  if (message.stats.firstMs != null) bits.push(`first word in ${(message.stats.firstMs / 1000).toFixed(1)} s`);
+  return bits.join(" · ");
+}
+
 function render() {
   empty.classList.toggle("hidden", messages.length > 0);
-  messagesEl.innerHTML = "";
+  messagesEl.replaceChildren();
   for (const message of messages) {
-    const bubble = document.createElement("article");
-    bubble.className = "bubble " + (message.role === "user" ? "user" : "assistant");
-    const who = document.createElement("div");
-    who.className = "who";
-    who.textContent = message.role === "user" ? "You" : "Assistant";
+    if (message.role === "user") {
+      const row = document.createElement("div");
+      row.className = "user-row";
+      const bubble = document.createElement("div");
+      bubble.className = "user-bubble";
+      bubble.textContent = message.raw;
+      row.append(bubble);
+      messagesEl.append(row);
+      continue;
+    }
+    const block = document.createElement("div");
     const body = document.createElement("div");
-    const visible = message.role === "user" ? message.raw : visibleReply(message.raw, showThink.checked);
-    body.textContent = visible || (message.pending ? "Working on an answer…" : "");
-    bubble.append(who, body);
-    messagesEl.append(bubble);
+    body.className = "assistant";
+    const visible = visibleReply(message.raw, showThink.checked);
+    if (visible) appendMarkdown(body, visible);
+    else body.textContent = message.pending ? "Writing…" : "";
+    block.append(body);
+    if (message.complete && message.stats) {
+      const stats = document.createElement("p");
+      stats.className = "stats";
+      stats.textContent = formatStats(message);
+      block.append(stats);
+    }
+    messagesEl.append(block);
   }
-  if (messages.length) messagesEl.lastElementChild.scrollIntoView({ block: "nearest" });
+  chat.scrollTop = chat.scrollHeight;
 }
 
 function setBusy(on) {
   busy = on;
-  input.disabled = on;
-  sendButton.textContent = on ? "Stop" : "Send";
-  sendButton.classList.toggle("stop", on);
+  sendButton.textContent = on ? "■" : "↑";
+  sendButton.setAttribute("aria-label", on ? "Stop" : "Send");
 }
 
 function engineDescription() {
-  const threads = window.crossOriginIsolated ? "several threads" : "one thread";
   engineLine.textContent =
-    "Browser engine: llama.cpp through wllama (" + mode + ", " + threads + "). " +
-    "The Android app uses the assembly engine instead. Both run on this device.";
+    "This browser chat uses llama.cpp (" + mode + "). The Android app uses the assembly engine. Both stay on this device.";
 }
 
 async function createEngine() {
@@ -105,24 +183,35 @@ async function createEngine() {
   );
 }
 
-async function loadModel(gpuLayers) {
-  const threads = window.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 4) : 1;
-  log("Loading model. gpu layers " + gpuLayers + ", threads " + threads);
+async function discardBadCache() {
+  try {
+    const blob = await wllama.cacheManager.open(MODEL_URL);
+    if (blob && blob.size > 0 && blob.size !== MODEL_BYTES) {
+      log("Saved model is " + blob.size + " bytes, expected " + MODEL_BYTES + ". Downloading it again.");
+      await wllama.cacheManager.delete(MODEL_URL);
+    }
+  } catch (error) {
+    log("Could not check the saved model: " + (error && error.message ? error.message : error));
+  }
+}
+
+async function loadModel(plan) {
+  log("Loading model. gpu layers " + plan.n_gpu_layers + ", threads " + plan.n_threads);
+  await discardBadCache();
   await wllama.loadModelFromUrl(MODEL_URL, {
     n_ctx: 2048,
-    n_threads: threads,
-    n_gpu_layers: gpuLayers,
+    n_threads: plan.n_threads,
+    n_gpu_layers: plan.n_gpu_layers,
+    flash_attn: plan.flash_attn,
     useCache: true,
     progressCallback: ({ loaded, total }) => {
-      const known = total > 0 ? total : 639446688;
-      const pct = Math.min(1000, Math.round((loaded / known) * 1000));
+      const known = total > 0 ? total : MODEL_BYTES;
       progress.classList.remove("hidden");
-      progress.value = pct;
-      progressText.textContent =
-        "Downloaded " + formatBytes(loaded) + " of " + formatBytes(known) +
-        ". The browser keeps this file for next time.";
+      progress.value = Math.min(1000, Math.round((loaded / known) * 1000));
+      progressText.textContent = "Downloaded " + formatBytes(loaded) + " of " + formatBytes(known) + ".";
     },
   });
+  mode = plan.label;
 }
 
 async function start() {
@@ -132,30 +221,28 @@ async function start() {
   progress.classList.remove("hidden");
   try {
     await createEngine();
-    const wantGpu = typeof navigator.gpu === "object" && navigator.gpu;
+    const plan = loadPlan();
     try {
-      await loadModel(wantGpu ? 999 : 0);
-      mode = wantGpu ? "graphics chip" : "processor";
-    } catch (gpuError) {
-      if (!wantGpu) throw gpuError;
-      log("Graphics chip failed: " + (gpuError && gpuError.message ? gpuError.message : gpuError));
-      log("Trying the processor instead.");
+      await loadModel(plan);
+    } catch (error) {
+      if (plan.n_gpu_layers === 0) throw error;
+      log("Graphics chip failed. Using the processor instead.");
       await wllama.exit().catch(() => {});
       await createEngine();
-      await loadModel(0);
-      mode = "processor (graphics chip was not usable)";
+      await loadModel({ n_gpu_layers: 0, n_threads: 1, flash_attn: false, label: "processor, one thread" });
     }
     setup.classList.add("hidden");
     chat.classList.remove("hidden");
+    composer.classList.remove("hidden");
+    newChatButton.hidden = false;
     statusEl.textContent = "Ready";
     engineDescription();
-    log("Model is ready.");
+    log("Model is ready (" + mode + ").");
   } catch (error) {
     const message = error && error.message ? error.message : String(error);
     log(message);
     setupError.textContent = plainError(message);
     downloadButton.disabled = false;
-    statusEl.textContent = "";
   }
 }
 
@@ -173,65 +260,92 @@ function formatBytes(n) {
   return Math.round(mb) + " MB";
 }
 
+async function complete(history, target) {
+  const started = performance.now();
+  let firstMs = null;
+  let tokens = 0;
+  let perSec = null;
+  abort = new AbortController();
+  await wllama.createChatCompletion({
+    messages: history,
+    stream: true,
+    max_tokens: 512,
+    temperature: 0.7,
+    top_p: 0.9,
+    abortSignal: abort.signal,
+    chat_template_kwargs: { enable_thinking: showThink.checked },
+    onData: (chunk) => {
+      const piece = chunk && chunk.choices && chunk.choices[0] && chunk.choices[0].delta
+        ? chunk.choices[0].delta.content || ""
+        : "";
+      if (chunk && chunk.timings && chunk.timings.predicted_n) {
+        tokens = chunk.timings.predicted_n;
+        perSec = chunk.timings.predicted_per_second || null;
+      }
+      if (!piece) return;
+      if (firstMs == null) firstMs = performance.now() - started;
+      if (!tokens) tokens += 1;
+      target.raw += piece;
+      target.stats = { tokens, perSec, firstMs };
+      render();
+    },
+  });
+  const elapsed = (performance.now() - started) / 1000;
+  if (!perSec && tokens > 0 && elapsed > 0) perSec = tokens / elapsed;
+  target.stats = { tokens, perSec, firstMs };
+  target.complete = true;
+  target.pending = false;
+}
+
 async function send() {
   const text = input.value.trim();
   if (!text || busy || !wllama) return;
   input.value = "";
-  messages.push({ role: "user", content: text, raw: text });
-  messages.push({ role: "assistant", content: "", raw: "", pending: true });
+  messages.push({ role: "user", raw: text });
+  const reply = { role: "assistant", raw: "", pending: true, complete: false, stats: null };
+  messages.push(reply);
   render();
   setBusy(true);
   statusEl.textContent = "Writing…";
-  abort = new AbortController();
-  const clean = messages.slice(0, -2).map((message) => ({
+  const history = messages.slice(0, -2).map((message) => ({
     role: message.role,
     content: message.role === "assistant" ? visibleReply(message.raw, showThink.checked) : message.raw,
   })).filter((message) => message.content.trim());
-  clean.push({ role: "user", content: text });
+  history.push({ role: "user", content: text });
   try {
-    await wllama.createChatCompletion({
-      messages: clean,
-      stream: true,
-      max_tokens: 512,
-      temperature: 0.7,
-      top_p: 0.9,
-      abortSignal: abort.signal,
-      chat_template_kwargs: { enable_thinking: showThink.checked },
-      onData: (chunk) => {
-        const piece = chunk && chunk.choices && chunk.choices[0] && chunk.choices[0].delta
-          ? chunk.choices[0].delta.content || ""
-          : "";
-        if (!piece) return;
-        const last = messages[messages.length - 1];
-        last.raw += piece;
-        last.content = last.raw;
-        render();
-      },
-    });
+    await complete(history, reply);
+    if (looksBroken(reply.raw) && !retriedSafe) {
+      retriedSafe = true;
+      log("The reply was not readable. Clearing the saved model and trying the processor again.");
+      statusEl.textContent = "That reply did not look right. Trying again on the processor.";
+      reply.raw = "";
+      reply.pending = true;
+      reply.complete = false;
+      render();
+      await wllama.exit().catch(() => {});
+      await wllama.cacheManager.delete(MODEL_URL).catch(() => {});
+      await createEngine();
+      await loadModel({ n_gpu_layers: 0, n_threads: 1, flash_attn: false, label: "processor, one thread" });
+      engineDescription();
+      await complete(history, reply);
+    }
     statusEl.textContent = "Ready";
   } catch (error) {
     const name = error && error.name;
     const aborted = name === "AbortError" || name === "WllamaAbortError" ||
       (error && /abort/i.test(String(error.message || "")));
-    if (aborted) {
-      statusEl.textContent = "Stopped.";
-    } else {
-      const message = error && error.message ? error.message : String(error);
-      log(message);
-      statusEl.textContent = message;
-    }
+    reply.pending = false;
+    reply.complete = true;
+    statusEl.textContent = aborted ? "Stopped." : (error && error.message ? error.message : String(error));
+    if (!aborted) log(statusEl.textContent);
   } finally {
-    const last = messages[messages.length - 1];
-    if (last) last.pending = false;
     setBusy(false);
     abort = null;
     render();
   }
 }
 
-downloadButton.addEventListener("click", () => {
-  start();
-});
+downloadButton.addEventListener("click", () => { start(); });
 sendButton.addEventListener("click", () => {
   if (busy) {
     if (abort) abort.abort();
@@ -245,6 +359,8 @@ newChatButton.addEventListener("click", () => {
   statusEl.textContent = "Ready";
   render();
 });
+openSettings.addEventListener("click", () => settings.classList.remove("hidden"));
+closeSettings.addEventListener("click", () => settings.classList.add("hidden"));
 showThink.addEventListener("change", render);
 input.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) {
@@ -254,6 +370,6 @@ input.addEventListener("keydown", (event) => {
 });
 
 engineDescription();
-log(window.crossOriginIsolated
-  ? "This tab can use several threads."
-  : "This tab is using one thread. Chat still works.");
+log(isMobile()
+  ? "This phone uses the processor, one thread. The graphics chip is left off because it was writing nonsense."
+  : (window.crossOriginIsolated ? "This tab can use several threads." : "This tab is using one thread."));

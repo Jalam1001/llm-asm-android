@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -35,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.jalam.asmllm.AsmApplication
 import com.jalam.asmllm.DownloadState
@@ -64,6 +66,7 @@ fun SetupScreen(onStartChat: (ModelSpec) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -98,11 +101,15 @@ fun SetupScreen(onStartChat: (ModelSpec) -> Unit) {
                     Text(spec.title, style = MaterialTheme.typography.titleMedium)
                     Text(spec.summary, style = MaterialTheme.typography.bodyMedium)
                     if (ready) {
-                        Text("Already on this phone.", color = Color(0xFF1B5E20), fontSize = 18.sp)
+                        Text(
+                            "Already on this phone.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     } else if (saved > 0L) {
                         Text(
                             "A download was interrupted. Saved so far: ${ModelChecks.formatMegabytes(saved)}.",
-                            fontSize = 18.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
@@ -167,15 +174,16 @@ private fun beginDownload(
 private fun BigButton(text: String, color: Color? = null, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp),
+        modifier = Modifier.fillMaxWidth(),
         colors = if (color == null) {
             ButtonDefaults.buttonColors()
         } else {
-            ButtonDefaults.buttonColors(containerColor = color)
+            ButtonDefaults.buttonColors(
+                containerColor = color,
+                contentColor = androidx.compose.ui.graphics.Color.White,
+            )
         },
     ) {
-        Text(text, fontSize = 22.sp)
+        Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }

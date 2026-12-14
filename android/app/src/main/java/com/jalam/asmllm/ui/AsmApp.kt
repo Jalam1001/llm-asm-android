@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jalam.asmllm.AsmApplication
 import com.jalam.asmllm.Models
@@ -30,8 +29,7 @@ fun AsmApp(vm: SessionViewModel = viewModel()) {
         Box(Modifier.fillMaxSize().padding(24.dp)) {
             Text(
                 "Asm Chat only runs on an ARM64 phone, such as a Samsung Galaxy S26.",
-                fontSize = 22.sp,
-                lineHeight = 32.sp,
+                style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
             )
         }
         return

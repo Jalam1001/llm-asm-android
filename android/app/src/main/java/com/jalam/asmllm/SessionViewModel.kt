@@ -21,7 +21,18 @@ enum class Role { USER, ASSISTANT }
 
 enum class Phase { LOADING, READY, FAILED }
 
-data class ChatMessage(val role: Role, val raw: String, val complete: Boolean)
+data class ReplyStats(
+    val tokens: Int,
+    val tokensPerSec: Double?,
+    val firstTokenMs: Long?,
+)
+
+data class ChatMessage(
+    val role: Role,
+    val raw: String,
+    val complete: Boolean,
+    val stats: ReplyStats? = null,
+)
 
 data class ChatUi(
     val phase: Phase = Phase.LOADING,
@@ -41,6 +52,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private val startMutex = Mutex()
     private var resetNext = true
     @Volatile private var ignoreDone = false
+    private var turnStartNs = 0L
+    private var firstTokenNs = 0L
+    private var streamedTokens = 0
 
     private val engine = EngineController(
         fastBin = File(nativeDir, "libasmllm.so"),
@@ -58,11 +72,17 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             }
 
             override fun onToken(text: String) {
+                if (firstTokenNs == 0L) firstTokenNs = System.nanoTime()
+                streamedTokens += 1
+                val count = streamedTokens
                 _ui.update { state ->
                     val messages = state.messages.toMutableList()
                     val last = messages.lastOrNull()
                     if (last != null && last.role == Role.ASSISTANT) {
-                        messages[messages.lastIndex] = last.copy(raw = last.raw + text)
+                        messages[messages.lastIndex] = last.copy(
+                            raw = last.raw + text,
+                            stats = ReplyStats(tokens = count, tokensPerSec = null, firstTokenMs = null),
+                        )
                     }
                     state.copy(messages = messages)
                 }
@@ -77,11 +97,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 val note = noteFor(info)
                 val forgot = info.flags and WorkerFrames.DONE_KV_DISCARDED != 0
                 if (forgot) resetNext = true
+                val stats = replyStats(info)
                 _ui.update { state ->
                     val messages = state.messages.toMutableList()
                     val last = messages.lastOrNull()
                     if (last != null && last.role == Role.ASSISTANT) {
-                        messages[messages.lastIndex] = last.copy(complete = true)
+                        messages[messages.lastIndex] = last.copy(complete = true, stats = stats)
                     }
                     state.copy(messages = messages, busy = false, banner = note ?: state.banner)
                 }
@@ -197,6 +218,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
         val reset = resetNext
         val think = state.showThink
+        turnStartNs = System.nanoTime()
+        firstTokenNs = 0L
+        streamedTokens = 0
         _ui.update {
             it.copy(
                 input = "",
@@ -246,6 +270,23 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         engine.shutdown()
         super.onCleared()
+    }
+
+    private fun replyStats(info: DoneInfo): ReplyStats {
+        val tokens = if (info.generatedTokens > 0) info.generatedTokens else streamedTokens
+        val perSec = if (info.decodeNs > 0L && tokens > 0) {
+            tokens.toDouble() / (info.decodeNs.toDouble() / 1_000_000_000.0)
+        } else {
+            null
+        }
+        val firstMs = if (firstTokenNs > turnStartNs && turnStartNs > 0L) {
+            (firstTokenNs - turnStartNs) / 1_000_000L
+        } else if (info.prefillNs > 0L) {
+            info.prefillNs / 1_000_000L
+        } else {
+            null
+        }
+        return ReplyStats(tokens = tokens, tokensPerSec = perSec, firstTokenMs = firstMs)
     }
 
     private fun noteFor(info: DoneInfo): String? {

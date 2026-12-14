@@ -2,55 +2,55 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1F4E79">
-  <title>Chat on this device</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)">
+  <title>Asm Chat</title>
   <link rel="icon" href="../favicon.svg">
-  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="./chat.css">
   <script src="../coi-serviceworker.js"></script>
 </head>
 <body>
-  <main>
-    <p><a href="../">Back to the project page</a></p>
-    <div class="note">
-      <p>This page runs the model in your browser with <strong>llama.cpp</strong> (WebAssembly). The Android app runs the <strong>assembly engine</strong>. Either way, the chat stays on this device. Nothing is sent to a server.</p>
-    </div>
+  <div class="app">
+    <header class="topbar">
+      <h1>Asm Chat</h1>
+      <button id="newChat" class="icon" type="button" aria-label="New chat" hidden>+</button>
+      <button id="openSettings" class="icon" type="button" aria-label="Settings">⚙</button>
+    </header>
 
-    <section id="setup">
-      <h1>Chat on this device</h1>
-      <p class="lede">The first time, the browser downloads Qwen3-0.6B (about 640 MB) and keeps it on this device. Later visits open the saved copy.</p>
-      <div class="actions">
-        <button id="download" type="button">Download the model</button>
-      </div>
+    <section id="setup" class="setup stage">
+      <h2>Chat on this device</h2>
+      <p>The first time, the browser downloads Qwen3-0.6B (about 640 MB) and keeps it here. Later visits open the saved copy. This page uses llama.cpp in the browser. The Android app uses the assembly engine. Nothing is sent to a server.</p>
+      <button id="download" class="wide" type="button">Download the model</button>
       <progress id="progress" class="hidden" max="1000" value="0"></progress>
-      <p id="progressText" class="muted"></p>
+      <p id="progressText" class="status"></p>
       <p id="setupError" class="error"></p>
     </section>
 
-    <section id="chat" class="hidden">
-      <div class="toolbar">
-        <h1>Chat</h1>
-        <button id="newChat" class="secondary" type="button">New chat</button>
-      </div>
-      <p id="status" class="muted">Ready</p>
-      <p id="empty" class="muted">Type a message below. The answer is written on this device.</p>
+    <section id="chat" class="stage hidden">
+      <p id="status" class="status">Ready</p>
+      <p id="empty" class="empty">Ask anything. The answer is written on this device.</p>
       <div id="messages" class="messages"></div>
-      <label class="switch">
-        <input id="showThink" type="checkbox">
-        <span>Show thinking. Off hides the model’s private notes.</span>
-      </label>
-      <div class="row">
-        <textarea id="input" rows="2" placeholder="Type a message"></textarea>
-        <button id="send" type="button">Send</button>
-      </div>
     </section>
 
-    <details>
-      <summary>Technical details</summary>
-      <p id="engineLine" class="muted"></p>
-      <pre id="log" class="log"></pre>
-    </details>
-  </main>
+    <form id="composer" class="composer hidden">
+      <textarea id="input" rows="1" placeholder="Message"></textarea>
+      <button id="send" class="send" type="button" aria-label="Send">↑</button>
+    </form>
+  </div>
+
+  <section id="settings" class="sheet hidden">
+    <h2>Settings</h2>
+    <label class="row">
+      <input id="showThink" type="checkbox">
+      <span>Show reasoning. When on, you can read the notes the model writes before the answer.</span>
+    </label>
+    <p id="engineLine" class="status"></p>
+    <p><a href="../">Project page</a></p>
+    <button id="closeSettings" class="wide" type="button">Back to chat</button>
+    <h2>Technical details</h2>
+    <pre id="log" class="log"></pre>
+  </section>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

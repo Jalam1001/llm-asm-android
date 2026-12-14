@@ -5,7 +5,10 @@ import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,6 +18,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,11 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jalam.asmllm.AsmApplication
 import com.jalam.asmllm.ChatUi
 import com.jalam.asmllm.Models
@@ -54,13 +56,25 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Show reasoning", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Off by default. When on, you can read the notes the model writes before the answer.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = state.showThink, onCheckedChange = vm::setShowThink)
+        }
         Button(onClick = onBack, modifier = Modifier.heightIn(min = 56.dp)) {
-            Text("Back to chat", fontSize = 20.sp)
+            Text("Back to chat")
         }
 
         Text("Processor cores", style = MaterialTheme.typography.titleMedium)
@@ -72,12 +86,11 @@ fun SettingsScreen(
             Button(
                 onClick = { if (threads > 1) threads -= 1 },
                 modifier = Modifier.heightIn(min = 64.dp),
-            ) { Text("−", fontSize = 28.sp) }
-            Text(threads.toString(), fontSize = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            ) { Text("−") }
+            Text(threads.toString(), style = MaterialTheme.typography.titleLarge)
             Button(
                 onClick = { if (threads < 8) threads += 1 },
-                modifier = Modifier.heightIn(min = 64.dp),
-            ) { Text("+", fontSize = 28.sp) }
+            ) { Text("+") }
         }
         Button(
             onClick = {
@@ -86,7 +99,7 @@ fun SettingsScreen(
             },
             modifier = Modifier.heightIn(min = 64.dp),
             enabled = threads != app.settings.threads,
-        ) { Text("Use $threads cores", fontSize = 20.sp) }
+        ) { Text("Use $threads cores") }
 
         Text("Model", style = MaterialTheme.typography.titleMedium)
         Text("${model.title} is the model in use.", style = MaterialTheme.typography.bodyLarge)
@@ -103,13 +116,16 @@ fun SettingsScreen(
             )
         }
         Button(onClick = onChangeModel, modifier = Modifier.heightIn(min = 64.dp)) {
-            Text("Change model", fontSize = 20.sp)
+            Text("Change model")
         }
         Button(
             onClick = { confirmDelete = true },
             modifier = Modifier.heightIn(min = 64.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB71C1C)),
-        ) { Text("Delete this model", fontSize = 20.sp) }
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+            ),
+        ) { Text("Delete this model") }
 
         Text("Technical details", style = MaterialTheme.typography.titleMedium)
         Text(
@@ -119,9 +135,8 @@ fun SettingsScreen(
         Text(
             text = if (log.isBlank()) "No engine messages yet." else log,
             fontFamily = FontFamily.Monospace,
-            fontSize = 16.sp,
-            lineHeight = 22.sp,
-            color = Color(0xFF1A1A1A),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp),
@@ -130,9 +145,9 @@ fun SettingsScreen(
             Button(onClick = {
                 val clipboard = context.getSystemService(ClipboardManager::class.java)
                 clipboard.setPrimaryClip(ClipData.newPlainText("Asm Chat engine log", log))
-            }, modifier = Modifier.heightIn(min = 56.dp)) { Text("Copy", fontSize = 18.sp) }
-            Button(onClick = vm::clearLog, modifier = Modifier.heightIn(min = 56.dp)) {
-                Text("Clear", fontSize = 18.sp)
+            }) { Text("Copy") }
+            Button(onClick = vm::clearLog) {
+                Text("Clear")
             }
         }
 
@@ -149,22 +164,19 @@ fun SettingsScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete the model?", fontSize = 26.sp) },
+            title = { Text("Delete the model?") },
             text = {
-                Text(
-                    "This removes ${model.title} from the phone. You can download it again later.",
-                    fontSize = 20.sp,
-                )
+                Text("This removes ${model.title} from the phone. You can download it again later.")
             },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     vm.deleteCurrentModel()
                     onModelDeleted()
-                }) { Text("Delete", fontSize = 20.sp) }
+                }) { Text("Delete") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Keep it", fontSize = 20.sp) }
+                TextButton(onClick = { confirmDelete = false }) { Text("Keep it") }
             },
         )
     }

@@ -1,34 +1,44 @@
 package com.jalam.asmllm.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,23 +47,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jalam.asmllm.ChatMessage
 import com.jalam.asmllm.ChatUi
 import com.jalam.asmllm.Phase
+import com.jalam.asmllm.ReplyStats
 import com.jalam.asmllm.Role
 import com.jalam.asmllm.SessionViewModel
 import com.jalam.asmllm.protocol.ThinkFilter
+import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(vm: SessionViewModel, state: ChatUi, onSettings: () -> Unit) {
     var confirmNew by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val colors = MaterialTheme.colorScheme
 
     LaunchedEffect(state.messages.size, state.messages.lastOrNull()?.raw) {
         if (state.messages.isNotEmpty()) {
@@ -61,112 +73,92 @@ fun ChatScreen(vm: SessionViewModel, state: ChatUi, onSettings: () -> Unit) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding(),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text("Asm Chat", style = MaterialTheme.typography.headlineMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
-                BigTextButton("New chat") { confirmNew = true }
-                BigTextButton("Settings", onSettings)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 8.dp),
-            ) {
-                Text("Show reasoning", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Switch(checked = state.showThink, onCheckedChange = vm::setShowThink)
-            }
-            Text(
-                "Off by default. When on, the model thinks before it answers, and you can read that part.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF333333),
+    Scaffold(
+        containerColor = colors.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TopAppBar(
+                title = { Text("Asm Chat", style = MaterialTheme.typography.titleLarge) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colors.background,
+                    titleContentColor = colors.onBackground,
+                ),
+                actions = {
+                    IconButton(onClick = { confirmNew = true }) {
+                        Icon(Icons.Filled.Add, contentDescription = "New chat")
+                    }
+                    IconButton(onClick = onSettings) {
+                        Icon(Icons.Filled.Menu, contentDescription = "Settings")
+                    }
+                },
             )
-        }
-
-        state.banner?.let { banner ->
-            Text(
-                banner,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFFFFF8E1))
-                    .padding(16.dp),
-                fontSize = 20.sp,
-                lineHeight = 28.sp,
-                color = Color(0xFF1A1A1A),
-            )
-        }
-
-        Box(
+        },
+        bottomBar = {
+            if (state.phase == Phase.READY) {
+                Column(
+                    Modifier
+                        .navigationBarsPadding()
+                        .imePadding(),
+                ) {
+                    ChatComposer(
+                        value = state.input,
+                        busy = state.busy,
+                        onChange = vm::updateInput,
+                        onSend = vm::send,
+                        onStop = vm::stop,
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxSize()
+                .padding(padding),
         ) {
-            when (state.phase) {
-                Phase.LOADING -> LoadingPane(state.statusLine)
-                Phase.FAILED -> FailedPane(state.statusLine) { vm.ensureEngine() }
-                Phase.READY -> {
-                    if (state.messages.isEmpty()) {
-                        Text(
-                            "Type a message below. The answer is written on this phone.",
-                            modifier = Modifier.padding(20.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    } else {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            itemsIndexed(state.messages) { index, message ->
-                                MessageBubble(
-                                    message = message,
-                                    showThink = state.showThink,
-                                    waiting = state.busy && index == state.messages.lastIndex,
-                                )
+            state.banner?.let { banner ->
+                Text(
+                    banner,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.surfaceContainer)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurface,
+                )
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when (state.phase) {
+                    Phase.LOADING -> LoadingPane(state.statusLine)
+                    Phase.FAILED -> FailedPane(state.statusLine) { vm.ensureEngine() }
+                    Phase.READY -> {
+                        if (state.messages.isEmpty()) {
+                            Text(
+                                "Ask anything. The answer is written on this phone.",
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(28.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.onSurfaceVariant,
+                            )
+                        } else {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
+                                itemsIndexed(state.messages) { index, message ->
+                                    MessageRow(
+                                        message = message,
+                                        showThink = state.showThink,
+                                        waiting = state.busy && index == state.messages.lastIndex,
+                                    )
+                                }
                             }
                         }
                     }
-                }
-            }
-        }
-
-        if (state.phase == Phase.READY) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                OutlinedTextField(
-                    value = state.input,
-                    onValueChange = vm::updateInput,
-                    modifier = Modifier.weight(1f),
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    placeholder = { Text("Your message", fontSize = 20.sp) },
-                    minLines = 1,
-                    maxLines = 6,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Send,
-                    ),
-                    keyboardActions = KeyboardActions(onSend = { if (!state.busy) vm.send() }),
-                )
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = { if (state.busy) vm.stop() else vm.send() },
-                    modifier = Modifier.heightIn(min = 64.dp),
-                    colors = if (state.busy) {
-                        ButtonDefaults.buttonColors(containerColor = Color(0xFFB71C1C))
-                    } else {
-                        ButtonDefaults.buttonColors()
-                    },
-                ) {
-                    Text(if (state.busy) "Stop" else "Send", fontSize = 20.sp)
                 }
             }
         }
@@ -175,31 +167,162 @@ fun ChatScreen(vm: SessionViewModel, state: ChatUi, onSettings: () -> Unit) {
     if (confirmNew) {
         AlertDialog(
             onDismissRequest = { confirmNew = false },
-            title = { Text("Start a new chat?", fontSize = 26.sp) },
-            text = { Text("The messages on screen will be cleared.", fontSize = 20.sp) },
+            title = { Text("Start a new chat?") },
+            text = { Text("The messages on screen will be cleared.", style = MaterialTheme.typography.bodyLarge) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmNew = false
                     vm.newChat()
-                }) { Text("New chat", fontSize = 20.sp) }
+                }) { Text("New chat") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmNew = false }) { Text("Keep this chat", fontSize = 20.sp) }
+                TextButton(onClick = { confirmNew = false }) { Text("Keep this chat") }
             },
         )
     }
 }
 
 @Composable
+private fun ChatComposer(
+    value: String,
+    busy: Boolean,
+    onChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(color = colors.background) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Surface(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(28.dp),
+                color = colors.surfaceContainerHigh,
+            ) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = onChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                    cursorBrush = SolidColor(colors.primary),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Send,
+                    ),
+                    keyboardActions = KeyboardActions(onSend = { if (!busy) onSend() }),
+                    maxLines = 6,
+                    decorationBox = { inner ->
+                        Box {
+                            if (value.isEmpty()) {
+                                Text(
+                                    "Message",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                            inner()
+                        }
+                    },
+                )
+            }
+            FilledIconButton(
+                onClick = { if (busy) onStop() else onSend() },
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .size(56.dp),
+            ) {
+                Icon(
+                    imageVector = if (busy) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = if (busy) "Stop" else "Send",
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageRow(message: ChatMessage, showThink: Boolean, waiting: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    if (message.role == Role.USER) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = colors.primary,
+                modifier = Modifier.widthIn(max = 320.dp),
+            ) {
+                Text(
+                    message.raw,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onPrimary,
+                )
+            }
+        }
+        return
+    }
+    val view = ThinkFilter.split(message.raw, complete = message.complete || !waiting)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        val answer = view.answer
+        val reasoning = view.reasoning
+        if (showThink && reasoning.isNotBlank()) {
+            Text(
+                "Reasoning",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurfaceVariant,
+            )
+            Text(
+                reasoning.trim(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        when {
+            answer.isNotBlank() -> MarkdownText(answer)
+            waiting && view.stillThinking && !showThink ->
+                Text("Thinking…", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            waiting ->
+                Text("Writing…", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            else ->
+                Text("No reply.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+        }
+        message.stats?.let { stats ->
+            if (message.complete && stats.tokens > 0) {
+                Text(
+                    formatStats(stats),
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+internal fun formatStats(stats: ReplyStats): String {
+    val bits = mutableListOf<String>()
+    bits += if (stats.tokens == 1) "1 token" else "${stats.tokens} tokens"
+    stats.tokensPerSec?.let { bits += String.format(Locale.US, "%.1f tokens/sec", it) }
+    stats.firstTokenMs?.let { ms ->
+        bits += String.format(Locale.US, "first word in %.1f s", ms / 1000.0)
+    }
+    return bits.joinToString(" · ")
+}
+
+@Composable
 private fun LoadingPane(text: String) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(64.dp), strokeWidth = 6.dp)
+        CircularProgressIndicator(modifier = Modifier.size(56.dp), strokeWidth = 5.dp)
         Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 24.dp))
     }
 }
@@ -207,62 +330,12 @@ private fun LoadingPane(text: String) {
 @Composable
 private fun FailedPane(text: String, onRetry: () -> Unit) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
-        Button(
-            onClick = onRetry,
-            modifier = Modifier
-                .padding(top = 20.dp)
-                .heightIn(min = 64.dp),
-        ) { Text("Try again", fontSize = 22.sp) }
-    }
-}
-
-@Composable
-private fun MessageBubble(message: ChatMessage, showThink: Boolean, waiting: Boolean) {
-    val mine = message.role == Role.USER
-    val view = if (mine) null else ThinkFilter.split(message.raw, complete = message.complete || !waiting)
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .background(if (mine) Color(0xFFE3F2FD) else Color(0xFFF5F5F5), shape)
-                .border(1.dp, if (mine) Color(0xFF90CAF9) else Color(0xFFBDBDBD), shape)
-                .padding(16.dp),
-        ) {
-            if (mine) {
-                Text(message.raw, fontSize = 22.sp, lineHeight = 32.sp, color = Color(0xFF1A1A1A))
-            } else {
-                val answer = view?.answer.orEmpty()
-                val reasoning = view?.reasoning.orEmpty()
-                if (showThink && reasoning.isNotBlank()) {
-                    Text("Reasoning", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF424242))
-                    Text(reasoning.trim(), fontSize = 18.sp, lineHeight = 26.sp, color = Color(0xFF424242))
-                    Spacer(Modifier.heightIn(min = 8.dp))
-                }
-                when {
-                    answer.isNotBlank() -> Text(answer, fontSize = 22.sp, lineHeight = 32.sp, color = Color(0xFF1A1A1A))
-                    waiting && view?.stillThinking == true && !showThink ->
-                        Text("Thinking…", fontSize = 22.sp, color = Color(0xFF424242))
-                    waiting -> Text("Working on a reply…", fontSize = 22.sp, color = Color(0xFF424242))
-                    else -> Text("No reply.", fontSize = 22.sp, color = Color(0xFF424242))
-                }
-            }
+        Button(onClick = onRetry, modifier = Modifier.padding(top = 20.dp)) {
+            Text("Try again")
         }
-    }
-}
-
-@Composable
-private fun BigTextButton(text: String, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.heightIn(min = 56.dp)) {
-        Text(text, fontSize = 18.sp)
     }
 }
