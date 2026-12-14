@@ -49,9 +49,10 @@ On a real Galaxy S26 with Qwen3-0.6B Q8_0:
 | | Speed | First word |
 |---|---:|---:|
 | Android app (v0.2.0) | about 70 tokens/s | about 0.1 s |
-| Browser web app | about 14 to 18 tokens/s | 14.8 s on one reply |
+| Browser web app, 4 threads, memory kept between turns (Dec 14, 2026) | 34.6 tokens/s | 0.3 s |
+| Browser web app, earlier single-thread build | about 14 to 18 tokens/s | 14.8 s on one follow-up reply |
 
-Both apps show tokens per second in the chat. Small models give weaker answers than large hosted models; they are fine for simple questions and short replies.
+Both apps show tokens per second in the chat; the web app also shows how many threads it used. The web app uses up to 4 threads on a phone and drops to 1 by itself if a reply comes out garbled. Small models give weaker answers than large hosted models; they are fine for simple questions and short replies.
 
 ## How it works
 
