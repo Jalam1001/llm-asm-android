@@ -30,6 +30,27 @@ let busy = false;
 let abort = null;
 let mode = "Starting";
 let retriedSafe = false;
+let activeThreads = 1;
+
+const THREAD_KEY = "asmchat.threads";
+const FALLBACK_KEY = "asmchat.threadFallback";
+const GPU_KEY = "asmchat.gpu";
+const CTX = 2048;
+const RESERVE_FOR_REPLY = 512;
+// Past replies are written back exactly as they were generated.
+// The stock Qwen template drops the empty thinking note on later turns,
+// so the reply no longer matches and the whole conversation is read again.
+const CHAT_TEMPLATE = `{%- for message in messages %}
+{{- '<|im_start|>' + message.role + '\n' + message.content + '<|im_end|>\n' }}
+{%- endfor %}
+{%- if add_generation_prompt %}
+{{- '<|im_start|>assistant\n' }}
+{%- if enable_thinking is defined and enable_thinking is false %}
+{{- '<think>\n\n</think>\n\n' }}
+{%- endif %}
+{%- endif %}`;
+
+const THINKING_PREFIX = "<think>\n\n</think>\n\n";
 
 function log(line) {
   logEl.textContent = (logEl.textContent + line + "\n").slice(-8000);
@@ -39,19 +60,38 @@ function isMobile() {
   return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 }
 
-// Phone GPUs and multi-thread WebAssembly have both produced random tokens
-// in Chrome on Android. The safe path is one CPU thread and no graphics chip.
+function hardwareThreads() {
+  const cores = navigator.hardwareConcurrency || 4;
+  const leaveOneFree = cores > 2 ? cores - 1 : cores;
+  return Math.max(1, Math.min(4, leaveOneFree));
+}
+
+function savedThreadCount() {
+  if (localStorage.getItem(FALLBACK_KEY) === "1") return 1;
+  const n = Number(localStorage.getItem(THREAD_KEY));
+  if (n >= 1 && n <= 4) return n;
+  return hardwareThreads();
+}
+
+function gpuWanted() {
+  const saved = localStorage.getItem(GPU_KEY);
+  if (saved === "1") return true;
+  if (saved === "0") return false;
+  return !isMobile() && typeof navigator.gpu === "object" && !!navigator.gpu;
+}
+
+// The graphics chip stays off unless the experimental switch is on.
+// Several threads are used when this tab is cross-origin isolated.
 function loadPlan() {
-  if (isMobile()) {
-    return { n_gpu_layers: 0, n_threads: 1, flash_attn: false, label: "processor, one thread" };
-  }
-  const gpu = typeof navigator.gpu === "object" && navigator.gpu;
-  const threads = window.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+  const isolated = window.crossOriginIsolated === true;
+  const threads = isolated ? savedThreadCount() : 1;
+  const gpu = gpuWanted() && typeof navigator.gpu === "object" && navigator.gpu;
+  const threadLabel = threads === 1 ? "1 thread" : threads + " threads";
   return {
     n_gpu_layers: gpu ? 999 : 0,
     n_threads: threads,
     flash_attn: false,
-    label: gpu ? "graphics chip" : "processor",
+    label: (gpu ? "graphics chip, " : "processor, ") + threadLabel,
   };
 }
 
@@ -122,6 +162,8 @@ function formatStats(message) {
   const bits = [`${message.stats.tokens} token${message.stats.tokens === 1 ? "" : "s"}`];
   if (message.stats.perSec) bits.push(`${message.stats.perSec.toFixed(1)} tokens/sec`);
   if (message.stats.firstMs != null) bits.push(`first word in ${(message.stats.firstMs / 1000).toFixed(1)} s`);
+  const threads = message.stats.threads || activeThreads;
+  bits.push(threads === 1 ? "1 thread" : threads + " threads");
   return bits.join(" · ");
 }
 
@@ -176,7 +218,11 @@ async function createEngine() {
       logger: {
         debug: () => {},
         log: (...args) => log(args.join(" ")),
-        warn: (...args) => log(args.join(" ")),
+        warn: (...args) => {
+          const line = args.join(" ");
+          if (line.includes("Failed to get an adapter") && !gpuWanted()) return;
+          log(line);
+        },
         error: (...args) => log(args.join(" ")),
       },
     },
@@ -199,10 +245,12 @@ async function loadModel(plan) {
   log("Loading model. gpu layers " + plan.n_gpu_layers + ", threads " + plan.n_threads);
   await discardBadCache();
   await wllama.loadModelFromUrl(MODEL_URL, {
-    n_ctx: 2048,
+    n_ctx: CTX,
     n_threads: plan.n_threads,
+    n_parallel: 1,
     n_gpu_layers: plan.n_gpu_layers,
     flash_attn: plan.flash_attn,
+    chat_template: CHAT_TEMPLATE,
     useCache: true,
     progressCallback: ({ loaded, total }) => {
       const known = total > 0 ? total : MODEL_BYTES;
@@ -212,6 +260,7 @@ async function loadModel(plan) {
     },
   });
   mode = plan.label;
+  activeThreads = plan.n_threads;
 }
 
 async function start() {
@@ -229,7 +278,13 @@ async function start() {
       log("Graphics chip failed. Using the processor instead.");
       await wllama.exit().catch(() => {});
       await createEngine();
-      await loadModel({ n_gpu_layers: 0, n_threads: 1, flash_attn: false, label: "processor, one thread" });
+      const threads = plan.n_threads;
+      await loadModel({
+        n_gpu_layers: 0,
+        n_threads: threads,
+        flash_attn: false,
+        label: "processor, " + (threads === 1 ? "1 thread" : threads + " threads"),
+      });
     }
     setup.classList.add("hidden");
     chat.classList.remove("hidden");
@@ -265,6 +320,7 @@ async function complete(history, target) {
   let firstMs = null;
   let tokens = 0;
   let perSec = null;
+  let loggedPrompt = false;
   abort = new AbortController();
   await wllama.createChatCompletion({
     messages: history,
@@ -273,6 +329,7 @@ async function complete(history, target) {
     temperature: 0.7,
     top_p: 0.9,
     abortSignal: abort.signal,
+    cache_prompt: true,
     chat_template_kwargs: { enable_thinking: showThink.checked },
     onData: (chunk) => {
       const piece = chunk && chunk.choices && chunk.choices[0] && chunk.choices[0].delta
@@ -282,19 +339,50 @@ async function complete(history, target) {
         tokens = chunk.timings.predicted_n;
         perSec = chunk.timings.predicted_per_second || null;
       }
+      if (!loggedPrompt && chunk && chunk.timings && chunk.timings.prompt_ms != null) {
+        loggedPrompt = true;
+        const cached = chunk.usage && chunk.usage.prompt_tokens_details
+          ? chunk.usage.prompt_tokens_details.cached_tokens
+          : chunk.timings.cache_n;
+        log(
+          "Prompt " + (chunk.timings.prompt_n || "?") + " tokens in " +
+          Math.round(chunk.timings.prompt_ms) + " ms" +
+          (cached != null ? " (" + cached + " already in memory)" : "") + ".",
+        );
+      }
       if (!piece) return;
       if (firstMs == null) firstMs = performance.now() - started;
       if (!tokens) tokens += 1;
       target.raw += piece;
-      target.stats = { tokens, perSec, firstMs };
+      target.stats = { tokens, perSec, firstMs, threads: activeThreads };
       render();
     },
   });
   const elapsed = (performance.now() - started) / 1000;
   if (!perSec && tokens > 0 && elapsed > 0) perSec = tokens / elapsed;
-  target.stats = { tokens, perSec, firstMs };
+  target.stats = { tokens, perSec, firstMs, threads: activeThreads };
   target.complete = true;
   target.pending = false;
+}
+
+async function trimForContext(list) {
+  const overhead = 12;
+  async function count(items) {
+    let n = 0;
+    for (const item of items) {
+      const text = item.content || "";
+      try {
+        n += (await wllama.tokenize(text)).length + overhead;
+      } catch {
+        n += Math.ceil(text.length / 4) + overhead;
+      }
+    }
+    return n;
+  }
+  while (list.length > 1 && (await count(list)) + RESERVE_FOR_REPLY > CTX) {
+    list.shift();
+    if (list.length > 1 && list[0].role === "assistant") list.shift();
+  }
 }
 
 async function send() {
@@ -302,30 +390,49 @@ async function send() {
   if (!text || busy || !wllama) return;
   input.value = "";
   messages.push({ role: "user", raw: text });
-  const reply = { role: "assistant", raw: "", pending: true, complete: false, stats: null };
+  const reply = {
+    role: "assistant",
+    raw: "",
+    pending: true,
+    complete: false,
+    stats: null,
+    thinkingOff: !showThink.checked,
+  };
   messages.push(reply);
   render();
   setBusy(true);
   statusEl.textContent = "Writing…";
+  // The empty thinking note is part of the prompt when reasoning is hidden.
+  // Putting it back keeps the saved reply a prefix of the next turn.
   const history = messages.slice(0, -2).map((message) => ({
     role: message.role,
-    content: message.role === "assistant" ? visibleReply(message.raw, showThink.checked) : message.raw,
+    content: message.role === "assistant" && message.thinkingOff
+      ? THINKING_PREFIX + message.raw
+      : message.raw,
   })).filter((message) => message.content.trim());
   history.push({ role: "user", content: text });
+  const before = history.length;
+  await trimForContext(history);
+  if (history.length < before) {
+    log("Older messages were left out so the chat stays inside the memory limit.");
+  }
   try {
     await complete(history, reply);
-    if (looksBroken(reply.raw) && !retriedSafe) {
+    if (looksBroken(reply.raw) && activeThreads > 1 && !retriedSafe) {
       retriedSafe = true;
-      log("The reply was not readable. Clearing the saved model and trying the processor again.");
-      statusEl.textContent = "That reply did not look right. Trying again on the processor.";
+      localStorage.setItem(THREAD_KEY, "1");
+      localStorage.setItem(FALLBACK_KEY, "1");
+      syncSettings();
+      log("That reply was not readable. Staying on 1 thread for this browser.");
+      statusEl.textContent = "That reply did not look right. Trying again on 1 thread.";
       reply.raw = "";
       reply.pending = true;
       reply.complete = false;
+      reply.stats = null;
       render();
       await wllama.exit().catch(() => {});
-      await wllama.cacheManager.delete(MODEL_URL).catch(() => {});
       await createEngine();
-      await loadModel({ n_gpu_layers: 0, n_threads: 1, flash_attn: false, label: "processor, one thread" });
+      await loadModel(loadPlan());
       engineDescription();
       await complete(history, reply);
     }
@@ -359,7 +466,56 @@ newChatButton.addEventListener("click", () => {
   statusEl.textContent = "Ready";
   render();
 });
-openSettings.addEventListener("click", () => settings.classList.remove("hidden"));
+const threadCount = document.querySelector("#threadCount");
+const gpuToggle = document.querySelector("#gpuToggle");
+const threadNote = document.querySelector("#threadNote");
+
+function syncSettings() {
+  const isolated = window.crossOriginIsolated === true;
+  threadCount.min = "1";
+  threadCount.max = "4";
+  threadCount.value = String(isolated ? savedThreadCount() : 1);
+  threadCount.disabled = !isolated;
+  gpuToggle.checked = gpuWanted();
+  gpuToggle.disabled = !(navigator.gpu);
+  threadNote.textContent = isolated
+    ? "Uses up to 4 threads, leaving one core free. If a reply turns into nonsense, this stays on 1 thread until you change it."
+    : "This tab cannot use several threads.";
+}
+
+async function applyRuntimeChange() {
+  syncSettings();
+  if (!wllama) return;
+  statusEl.textContent = "Reloading the model…";
+  try {
+    await wllama.exit().catch(() => {});
+    await createEngine();
+    await loadModel(loadPlan());
+    engineDescription();
+    statusEl.textContent = "Ready";
+  } catch (error) {
+    const message = error && error.message ? error.message : String(error);
+    log(message);
+    statusEl.textContent = message;
+  }
+}
+
+threadCount.addEventListener("change", () => {
+  const n = Math.max(1, Math.min(4, Number(threadCount.value) || 1));
+  localStorage.setItem(THREAD_KEY, String(n));
+  localStorage.removeItem(FALLBACK_KEY);
+  retriedSafe = false;
+  applyRuntimeChange();
+});
+gpuToggle.addEventListener("change", () => {
+  localStorage.setItem(GPU_KEY, gpuToggle.checked ? "1" : "0");
+  applyRuntimeChange();
+});
+
+openSettings.addEventListener("click", () => {
+  syncSettings();
+  settings.classList.remove("hidden");
+});
 closeSettings.addEventListener("click", () => settings.classList.add("hidden"));
 showThink.addEventListener("change", render);
 input.addEventListener("keydown", (event) => {
@@ -369,7 +525,14 @@ input.addEventListener("keydown", (event) => {
   }
 });
 
+syncSettings();
 engineDescription();
-log(isMobile()
-  ? "This phone uses the processor, one thread. The graphics chip is left off because it was writing nonsense."
-  : (window.crossOriginIsolated ? "This tab can use several threads." : "This tab is using one thread."));
+{
+  const plan = loadPlan();
+  log(window.crossOriginIsolated
+    ? "This tab can use " + plan.n_threads + " threads." +
+      (plan.n_gpu_layers
+        ? " The graphics chip is on."
+        : " The graphics chip stays off unless you turn it on in Settings.")
+    : "This tab is using one thread.");
+}

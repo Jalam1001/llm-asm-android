@@ -208,3 +208,14 @@ label.row {
   align-items: center;
   margin: 1rem 0;
 }
+
+#threadCount {
+  width: 4rem;
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--ink);
+}

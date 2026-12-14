@@ -45,6 +45,15 @@
       <input id="showThink" type="checkbox">
       <span>Show reasoning. When on, you can read the notes the model writes before the answer.</span>
     </label>
+    <label class="row">
+      <span>Threads</span>
+      <input id="threadCount" type="number" min="1" max="4" step="1" value="4">
+    </label>
+    <p id="threadNote" class="status"></p>
+    <label class="row">
+      <input id="gpuToggle" type="checkbox">
+      <span>GPU (experimental). Off on phones. Phone graphics chips have written nonsense.</span>
+    </label>
     <p id="engineLine" class="status"></p>
     <p><a href="../">Project page</a></p>
     <button id="closeSettings" class="wide" type="button">Back to chat</button>
