@@ -24,3 +24,10 @@ scripts/quality/.state/
 scripts/quality/out/
 scripts/load/.state/
 scripts/load/out/
+
+# Android signing stays out of git. The site build copies wllama in CI.
+android/keystore.properties
+site/node_modules
+site/node_modules/
+site/app/vendor
+site/app/vendor/

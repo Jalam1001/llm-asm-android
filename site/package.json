@@ -1,0 +1,11 @@
+{
+  "name": "llm-asm-android-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:vendor": "node prepare.mjs"
+  },
+  "dependencies": {
+    "@wllama/wllama": "4.0.0"
+  }
+}

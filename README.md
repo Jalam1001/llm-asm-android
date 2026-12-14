@@ -1,4 +1,100 @@
-# TIE: Trusted Inference Engine
+# Asm Chat
+
+**A chat app for a Samsung Galaxy S26 (and other ARM64 Android phones).** A small Qwen3 model runs on the phone. What you type stays on the phone.
+
+The Android app lives in [`android/`](android/). It is Kotlin, `minSdk` 29, and `arm64-v8a` only. The inference engine is the AArch64 port of [llm.asm](https://github.com/alesha-pro/llm.asm) maintained in [jpr5/llm.asm](https://github.com/jpr5/llm.asm). Those engine sources are unchanged, so upstream can still be merged. The engine and this app are [MIT](LICENSE) licensed. Copyright for the engine stays with Alexey Fateev and Jordan Ritter. Qwen3 weights are downloaded by the phone from Hugging Face under the Apache License 2.0 (Qwen team, Alibaba Cloud); see [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt). They are not inside the APK.
+
+## Install on the phone
+
+Sideload the APK. The Play Store is not involved.
+
+1. Get `asm-chat-arm64-v8a-release.apk` (about 19 MB). The model is not inside it.
+2. Put the file on the phone: download it in Chrome or Samsung Internet, or copy it over and open it in My Files.
+3. Tap the APK.
+4. If Android says the install is blocked, tap **Settings**, turn on **Allow from this source** (Install unknown apps) for that browser or for My Files, go back, and tap **Install**.
+5. Samsung and Play Protect may warn that the app is not from the Play Store. Tap **More details**, then **Install anyway**. The app asks for internet access so it can download the model, and for a notification so that download can finish if you leave the screen.
+6. Open **Asm Chat**.
+7. Leave **Qwen3 0.6B** selected (about 640 MB). Tap **Download and start**. Use Wi-Fi. The bar shows how far the download has got. If it stops, tap **Try again**. The part already saved is kept, and the download continues.
+8. Type a message and tap **Send**. **Stop** cuts a reply short. **New chat** clears the screen. **Show reasoning** is off; turn it on to read the model's `<think>` block.
+
+**Qwen3 1.7B** (about 1.8 GB) is optional. It is slower and needs more free space.
+
+The model is stored in the app's private files. Uninstalling Asm Chat deletes it.
+
+An update installs over this app when it is signed with the same key. The release keystore is not in git. It is kept with the release files as `asmllm-release.keystore`. The passwords are in `asmllm-keystore-passwords.txt` beside that keystore, not in the repository. `android/keystore.properties.example` shows the shape of the local signing file.
+
+### Install with adb
+
+If the phone already has USB debugging:
+
+```bash
+adb install -r asm-chat-arm64-v8a-release.apk
+```
+
+## Build the APK
+
+Gradle builds both engine binaries from source (`make inference-a64`, and `make inference-a64 A64_PORTABLE=1`) with GNU binutils, then packs them as `lib/arm64-v8a/libasmllm.so` and `lib/arm64-v8a/libasmllm_portable.so`. `useLegacyPackaging` / `extractNativeLibs` makes Android extract them. The app runs the fast binary from `applicationInfo.nativeLibraryDir`. If that process exits 4 (the CPU is missing dotprod or LSE atomics), the app starts the portable binary.
+
+```bash
+sudo apt install make binutils-aarch64-linux-gnu openjdk-21-jdk
+# Android SDK command-line tools, platform android-35, build-tools 35.0.0
+export ANDROID_HOME=/path/to/android-sdk
+cd android
+cp keystore.properties.example keystore.properties   # then fill in the keystore path and passwords
+./gradlew :app:assembleRelease
+```
+
+The APK is `android/app/build/outputs/apk/release/asm-chat-arm64-v8a-release.apk`. It contains only `arm64-v8a`. Without `keystore.properties` the release APK is unsigned, and Android will not install it over a signed copy.
+
+Frame encoding, the `<think>` filter, UTF-8 token splits, and download resume rules:
+
+```bash
+cd android && ./gradlew :protocol:test
+```
+
+## The website and the browser chat
+
+The project page is a static site in [`site/`](site/). GitHub Pages serves it at <https://jalam1001.github.io/llm-asm-android/>. The big download button uses a fixed release name:
+
+`https://github.com/Jalam1001/llm-asm-android/releases/latest/download/asm-chat-arm64-v8a-release.apk`
+
+The browser chat is at `site/app/` (`/app/` on the site). A browser cannot run the assembly engine, so that page runs the same Qwen3-0.6B Q8_0 file with [llama.cpp](https://github.com/ggerganov/llama.cpp) compiled to WebAssembly ([wllama](https://github.com/ngxson/wllama)). The file is cached in the browser. WebGPU is used when the browser offers it; otherwise the processor is used. The page says this in plain words: the Android app uses the assembly engine, the browser chat uses llama.cpp, and both stay on the device.
+
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) installs wllama and deploys `site/`. The repository Pages setting has to be **GitHub Actions** (Settings → Pages → Build and deployment → Source). The workflow does not switch that setting by itself.
+
+[`.github/workflows/android-apk.yml`](.github/workflows/android-apk.yml) builds this APK and, when a GitHub Release is published, attaches `asm-chat-arm64-v8a-release.apk` to it. It can also be started by hand. Repository secrets:
+
+| Secret | What it is |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0` of `asmllm-release.keystore` |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | `asmllm` |
+| `ANDROID_KEY_PASSWORD` | Same password (this keystore is PKCS12) |
+
+## How a reply is produced
+
+The app runs `asm-llm -m <model.gguf> -t N -c 2048 --worker` (N defaults to 4, and can be 1–8 in Settings). Each message is one CHAT segment on the worker protocol. Tokens stream back as TOKEN frames. **Stop** sends CANCEL. **New chat** sends the next turn with RESET. **Show reasoning** sets the engine's think flag and shows the `<think>` block; otherwise that block is hidden. Settings keeps the engine's own error text.
+
+## What was run here
+
+On the build machine, under `qemu-aarch64` (there is no phone in this environment):
+
+- Fast `asm-llm --cpu-info` exits 0 with `-cpu max` and exits 4 on `-cpu cortex-a72`. Portable `asm-llm --cpu-info` exits 0 on `cortex-a72`.
+- With `Qwen3-0.6B-Q8_0.gguf`, `qemu-aarch64 -cpu max` printed `2 + 2 = 4.` from `-p` (8 tokens) and the same text from one `--worker` CHAT request. The portable binary under `-cpu cortex-a72` printed `2 + 2` for a 4-token run.
+
+Still untested on hardware:
+
+- A Galaxy S26, the Samsung installer, and Play Protect.
+- Android's seccomp filter and SELinux. The engine is a static raw-syscall binary executed from the native-library directory. Chat uses openat, mmap, read, write, clone, futex, clock_gettime, ppoll, madvise, and sched_getaffinity. `set_mempolicy` runs only when more than one NUMA node is online, which a phone is not. Whether the phone's policy allows that `exec` and `clone` has not been tried.
+- Loading this ET_EXEC binary (it is not a PIE shared library) on the phone's kernel.
+- Real memory use. The 0.6B file is about 640 MB plus a KV cache; the engine shortens the context when memory is tight. The 1.7B file was not run.
+- A dropped network during the download. Resume is implemented with HTTP Range and a GGUF magic check, and those rules have unit tests.
+
+## The inference engine
+
+The rest of this repository is the upstream engine, server, and images, left in place so they can still be merged. The notes below are that project's own front page. Command-line flags, `--chat`, and `--worker` are documented in [docs/USAGE.md](docs/USAGE.md).
+
+## Trusted Inference Engine (upstream project)
 
 **An LLM server with almost nothing under it.** It serves an OpenAI-compatible API on AWS, Azure or Google Cloud, CPU only, inside your own network, in two forms:
 

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1F4E79">
+  <title>Chat on this device</title>
+  <link rel="icon" href="../favicon.svg">
+  <link rel="stylesheet" href="../style.css">
+  <script src="../coi-serviceworker.js"></script>
+</head>
+<body>
+  <main>
+    <p><a href="../">Back to the project page</a></p>
+    <div class="note">
+      <p>This page runs the model in your browser with <strong>llama.cpp</strong> (WebAssembly). The Android app runs the <strong>assembly engine</strong>. Either way, the chat stays on this device. Nothing is sent to a server.</p>
+    </div>
+
+    <section id="setup">
+      <h1>Chat on this device</h1>
+      <p class="lede">The first time, the browser downloads Qwen3-0.6B (about 640 MB) and keeps it on this device. Later visits open the saved copy.</p>
+      <div class="actions">
+        <button id="download" type="button">Download the model</button>
+      </div>
+      <progress id="progress" class="hidden" max="1000" value="0"></progress>
+      <p id="progressText" class="muted"></p>
+      <p id="setupError" class="error"></p>
+    </section>
+
+    <section id="chat" class="hidden">
+      <div class="toolbar">
+        <h1>Chat</h1>
+        <button id="newChat" class="secondary" type="button">New chat</button>
+      </div>
+      <p id="status" class="muted">Ready</p>
+      <p id="empty" class="muted">Type a message below. The answer is written on this device.</p>
+      <div id="messages" class="messages"></div>
+      <label class="switch">
+        <input id="showThink" type="checkbox">
+        <span>Show thinking. Off hides the model’s private notes.</span>
+      </label>
+      <div class="row">
+        <textarea id="input" rows="2" placeholder="Type a message"></textarea>
+        <button id="send" type="button">Send</button>
+      </div>
+    </section>
+
+    <details>
+      <summary>Technical details</summary>
+      <p id="engineLine" class="muted"></p>
+      <pre id="log" class="log"></pre>
+    </details>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

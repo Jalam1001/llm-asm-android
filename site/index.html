@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1F4E79">
+  <title>Asm Chat — a chat that stays on your phone</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>A chat that stays on your phone</h1>
+    <p class="lede">Asm Chat is a small chat app. The model runs on the phone itself. After one download, it does not need the internet. Nothing you type is sent to a server.</p>
+
+    <div class="actions">
+      <a class="button" href="https://github.com/Jalam1001/llm-asm-android/releases/latest/download/asm-chat-arm64-v8a-release.apk">Download the Android app</a>
+      <a class="button secondary" href="app/">Try the browser chat</a>
+    </div>
+    <p class="muted">The download is one file, <strong>asm-chat-arm64-v8a-release.apk</strong>, for a Samsung Galaxy S26 and other ARM64 Android phones. You install it yourself. It is not in the Play Store.</p>
+
+    <h2>Install it on the phone</h2>
+    <ol class="steps">
+      <li>On the phone, open this page in Chrome and tap <strong>Download the Android app</strong>. If nothing downloads, the first release has not been published yet.</li>
+      <li>If Android asks you to allow installs, choose <strong>Settings</strong> and turn on <strong>Allow from this source</strong> (sometimes called “Install unknown apps”) for Chrome. Then come back and tap the file.</li>
+      <li>Tap <strong>Install</strong>.</li>
+      <li>Play Protect may warn you, because this app did not come from the Play Store. Tap <strong>More details</strong>, then <strong>Install anyway</strong>. The app does not send your chat anywhere.</li>
+      <li>Open <strong>Asm Chat</strong>. Leave <strong>Qwen3 0.6B</strong> selected and tap <strong>Download and start</strong>. Use Wi-Fi. The model is about 640 MB. After that, the chat works with no connection.</li>
+    </ol>
+
+    <h2>Two ways to run it, both on your device</h2>
+    <div class="note">
+      <p>The <strong>Android app</strong> uses an engine written in ARM64 assembly. That engine is <a href="https://github.com/jpr5/llm.asm">llm.asm</a>. It talks to the phone’s processor directly. There is no Python and no usual app library inside the engine.</p>
+      <p>The <strong>browser chat</strong> cannot run that assembly program. It uses <a href="https://github.com/ggerganov/llama.cpp">llama.cpp</a>, compiled to WebAssembly, through <a href="https://github.com/ngxson/wllama">wllama</a>. The same kind of model file is downloaded into the browser and kept there.</p>
+      <p>Either way, the answers are written on the device you are holding. There is no chat server in between.</p>
+    </div>
+
+    <h2>What the model is</h2>
+    <p>The usual model is Qwen3-0.6B, in the Q8_0 file from <a href="https://huggingface.co/Qwen/Qwen3-0.6B-GGUF">Hugging Face</a>. It is a small model. It is useful for everyday questions. It is not as strong as the large models that run in a data center. The model has its own license (Apache 2.0). It is downloaded when you need it. It is not inside the app file.</p>
+
+    <h2>Credits</h2>
+    <p>The assembly engine is <a href="https://github.com/jpr5/llm.asm">jpr5/llm.asm</a> by Jordan Ritter. That project grew from <a href="https://github.com/alesha-pro/llm.asm">alesha-pro/llm.asm</a> by Alexey Fateev. This phone project keeps their engine as they wrote it, so later changes from them can still be merged.</p>
+    <p>The browser chat uses llama.cpp and wllama. Both are separate projects.</p>
+
+    <h2>License</h2>
+    <p>The engine and this project are under the <a href="https://github.com/Jalam1001/llm-asm-android/blob/main/LICENSE">MIT license</a>. Copyright 2026 Alexey Fateev and Jordan Ritter.</p>
+
+    <footer>
+      <p><a href="app/">Open the browser chat</a></p>
+    </footer>
+  </main>
+</body>
+</html>
