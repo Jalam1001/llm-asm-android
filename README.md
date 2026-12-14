@@ -44,13 +44,32 @@ cp keystore.properties.example keystore.properties   # then fill in the keystore
 ./gradlew :app:assembleRelease
 ```
 
-The APK is `android/app/build/outputs/apk/release/app-release.apk`. It contains only `arm64-v8a`. Without `keystore.properties` the release APK is unsigned, and Android will not install it over a signed copy.
+The APK is `android/app/build/outputs/apk/release/asm-chat-arm64-v8a-release.apk`. It contains only `arm64-v8a`. Without `keystore.properties` the release APK is unsigned, and Android will not install it over a signed copy.
 
 Frame encoding, the `<think>` filter, UTF-8 token splits, and download resume rules:
 
 ```bash
 cd android && ./gradlew :protocol:test
 ```
+
+## The website and the browser chat
+
+The project page is a static site in [`site/`](site/). GitHub Pages serves it at <https://jalam1001.github.io/llm-asm-android/>. The big download button uses a fixed release name:
+
+`https://github.com/Jalam1001/llm-asm-android/releases/latest/download/asm-chat-arm64-v8a-release.apk`
+
+The browser chat is at `site/app/` (`/app/` on the site). A browser cannot run the assembly engine, so that page runs the same Qwen3-0.6B Q8_0 file with [llama.cpp](https://github.com/ggerganov/llama.cpp) compiled to WebAssembly ([wllama](https://github.com/ngxson/wllama)). The file is cached in the browser. WebGPU is used when the browser offers it; otherwise the processor is used. The page says this in plain words: the Android app uses the assembly engine, the browser chat uses llama.cpp, and both stay on the device.
+
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) installs wllama and deploys `site/`. The repository Pages setting has to be **GitHub Actions** (Settings → Pages → Build and deployment → Source). The workflow does not switch that setting by itself.
+
+[`.github/workflows/android-apk.yml`](.github/workflows/android-apk.yml) builds this APK and, when a GitHub Release is published, attaches `asm-chat-arm64-v8a-release.apk` to it. It can also be started by hand. Repository secrets:
+
+| Secret | What it is |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0` of `asmllm-release.keystore` |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | `asmllm` |
+| `ANDROID_KEY_PASSWORD` | Same password (this keystore is PKCS12) |
 
 ## How a reply is produced
 

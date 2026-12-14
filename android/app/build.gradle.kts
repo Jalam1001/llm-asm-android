@@ -77,8 +77,8 @@ val buildEngines = tasks.register<Exec>("buildEngines") {
     commandLine(
         "bash",
         "-lc",
-        "make inference-a64 LDFLAGS='-z noexecstack' -j\"\$(nproc)\" && " +
-            "make inference-a64 A64_PORTABLE=1 BUILD=build/android-portable LDFLAGS='-z noexecstack' -j\"\$(nproc)\"",
+        "make inference-a64 -j\"\$(nproc)\" && " +
+            "make inference-a64 A64_PORTABLE=1 BUILD=build/android-portable -j\"\$(nproc)\"",
     )
 }
 
@@ -96,6 +96,15 @@ val copyEngineJniLibs = tasks.register<Copy>("copyEngineJniLibs") {
 tasks.configureEach {
     if (name == "mergeDebugJniLibFolders" || name == "mergeReleaseJniLibFolders") {
         dependsOn(copyEngineJniLibs)
+    }
+}
+
+android.applicationVariants.configureEach {
+    if (buildType.name == "release") {
+        outputs.configureEach {
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl)
+                .outputFileName = "asm-chat-arm64-v8a-release.apk"
+        }
     }
 }
 
