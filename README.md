@@ -1,4 +1,6 @@
-# Asm Chat
+# Asm Chat (01)
+
+**This is 01, the current version of Asm Chat.** 00, the original fork of jpr5/llm.asm, is kept unchanged at [Jalam1001/llm-asm-android-00](https://github.com/Jalam1001/llm-asm-android-00).
 
 **Asm Chat** is a private, offline AI chat for a Samsung Galaxy S26, made by Javed Alam (Professor Emeritus, Youngstown State University). A small Qwen3 model runs on the phone itself. Nothing you type is sent to a server, and after the model is downloaded once, it works with no internet connection.
 
@@ -94,16 +96,20 @@ Engine flags, `--chat` and `--worker` are described in [docs/USAGE.md](docs/USAG
 
 ## Project history
 
-Only this project's own commits and releases are listed.
+### 00: the original fork
+
+00 is the starting point: this repository as a fork of [jpr5/llm.asm](https://github.com/jpr5/llm.asm), with the upstream engine and its history. It is kept unchanged at [Jalam1001/llm-asm-android-00](https://github.com/Jalam1001/llm-asm-android-00).
+
+### 01: our work
+
+01 is everything built on top of the fork: the Android app, the project webpage and the browser web app. It is released as [v0.1 (01)](https://github.com/Jalam1001/llm-asm-android/releases/tag/v0.1). Only this project's own commits are listed.
 
 - **2026-12-12**: Added the on-device Android chat app around the AArch64 engine (`e8ddbed`).
 - **2026-12-14**: Added the project site, the browser chat and the release workflows (`8da9365`).
-- **2026-12-14**: Merged pull request #1 with the app, site and workflows into `main` (`9d62100`).
-- **2026-12-14**: Released [v0.1.0](https://github.com/Jalam1001/llm-asm-android/releases/tag/v0.1.0), the first APK.
+- **2026-12-14**: Merged pull request #1 with the app, site and workflows into `main` (`9d62100`). Earlier APK releases v0.1.0 and v0.2.0 were published from the fork and remain on [llm-asm-android-00](https://github.com/Jalam1001/llm-asm-android-00/releases).
 - **2026-12-14**: Made the chat UI match Material 3, added tokens per second to the chat, and kept the browser model on the CPU on phones (`9c1516f`).
-- **2026-12-14**: Released [v0.2.0](https://github.com/Jalam1001/llm-asm-android/releases/tag/v0.2.0), measured at about 70 tokens/s on the S26.
 - **2026-12-14**: Rewrote this README around Asm Chat and its direction, and moved the upstream engine front page to [docs/ENGINE.md](docs/ENGINE.md) (`4c66eaa`).
-- **2026-12-14**: Moved the project to a new repository that is not a fork. The earlier copy, v00 (the original fork of jpr5/llm.asm), lives at [Jalam1001/llm-asm-android-00](https://github.com/Jalam1001/llm-asm-android-00).
+- **2026-12-14**: Moved the project to this new repository, which is not a fork, as 01.
 
 ## Credits and license
 
