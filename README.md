@@ -130,7 +130,7 @@ The sections below keep the earlier README material for installing, building and
 Asm Chat on the phone is the first step. The next steps are:
 
 - **AI on cheap AIoT boards.** Run the same kind of local, assembly-level AI on small boards that cost under $100. The leading candidate is the Orange Pi 3B (Rockchip RK3566, ARM Cortex-A55). The plan is to test on that class of board under `qemu-aarch64` first.
-- **Just-in-time software.** Give an AI the hardware specification and the user's intent in plain English, and have it write an AArch64 assembly application with no libc, check it under `qemu-aarch64 -cpu cortex-a55`, and repair it until it works. This proof of concept is planned and in progress in the companion repository [Jalam1001/intent-to-metal](https://github.com/Jalam1001/intent-to-metal).
+- **Just-in-time software.** Give an AI the hardware specification and the user's intent in plain English, and have it write an AArch64 assembly application with no libc, check it under `qemu-aarch64 -cpu cortex-a55`, and repair it until it works. This proof of concept is planned and in progress in the companion project [Intent to Silicon](https://github.com/Jalam1001/intent-to-silicon) ([project site](https://jalam1001.github.io/intent-to-silicon/)).
 - **Faster browser chat.** The web app is currently much slower than the Android app (see [Measured performance](#measured-performance)). Making it use several CPU cores on the phone, with a check that falls back to one core if a reply comes out garbled, is in progress.
 
 Compared with running llama.cpp in Termux, the Android app's main advantage is simplicity and auditability: one small engine binary with no runtime dependencies, inside a normal Android app. It is not mainly a speed advantage.
