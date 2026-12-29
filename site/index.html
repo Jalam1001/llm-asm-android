@@ -1,53 +1,64 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1F4E79">
-  <title>Asm Chat — a chat that stays on your phone</title>
-  <link rel="icon" href="favicon.svg">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main>
-    <h1>A chat that stays on your phone</h1>
-    <p class="lede">Asm Chat is a small chat app. The model runs on the phone itself. After one download, it does not need the internet. Nothing you type is sent to a server.</p>
-
-    <div class="actions">
-      <a class="button" href="https://github.com/Jalam1001/llm-asm-android/releases/latest/download/asm-chat-arm64-v8a-release.apk">Download the Android app</a>
-      <a class="button secondary" href="app/">Try the browser chat</a>
-    </div>
-    <p class="muted">The download is one file, <strong>asm-chat-arm64-v8a-release.apk</strong>, for a Samsung Galaxy S26 and other ARM64 Android phones. You install it yourself. It is not in the Play Store.</p>
-
-    <h2>Install it on the phone</h2>
-    <ol class="steps">
-      <li>On the phone, open this page in Chrome and tap <strong>Download the Android app</strong>. If nothing downloads, the first release has not been published yet.</li>
-      <li>If Android asks you to allow installs, choose <strong>Settings</strong> and turn on <strong>Allow from this source</strong> (sometimes called “Install unknown apps”) for Chrome. Then come back and tap the file.</li>
-      <li>Tap <strong>Install</strong>.</li>
-      <li>Play Protect may warn you, because this app did not come from the Play Store. Tap <strong>More details</strong>, then <strong>Install anyway</strong>. The app does not send your chat anywhere.</li>
-      <li>Open <strong>Asm Chat</strong>. Leave <strong>Qwen3 0.6B</strong> selected and tap <strong>Download and start</strong>. Use Wi-Fi. The model is about 640 MB. After that, the chat works with no connection.</li>
-    </ol>
-
-    <h2>Two ways to run it, both on your device</h2>
-    <div class="note">
-      <p>The <strong>Android app</strong> uses an engine written in ARM64 assembly. That engine is <a href="https://github.com/jpr5/llm.asm">llm.asm</a>. It talks to the phone’s processor directly. There is no Python and no usual app library inside the engine.</p>
-      <p>The <strong>browser chat</strong> cannot run that assembly program. It uses <a href="https://github.com/ggerganov/llama.cpp">llama.cpp</a>, compiled to WebAssembly, through <a href="https://github.com/ngxson/wllama">wllama</a>. The same kind of model file is downloaded into the browser and kept there.</p>
-      <p>Either way, the answers are written on the device you are holding. There is no chat server in between.</p>
-    </div>
-
-    <h2>What the model is</h2>
-    <p>The usual model is Qwen3-0.6B, in the Q8_0 file from <a href="https://huggingface.co/Qwen/Qwen3-0.6B-GGUF">Hugging Face</a>. It is a small model. It is useful for everyday questions. It is not as strong as the large models that run in a data center. The model has its own license (Apache 2.0). It is downloaded when you need it. It is not inside the app file.</p>
-
-    <h2>Credits</h2>
-    <p>The assembly engine is <a href="https://github.com/jpr5/llm.asm">jpr5/llm.asm</a> by Jordan Ritter. That project grew from <a href="https://github.com/alesha-pro/llm.asm">alesha-pro/llm.asm</a> by Alexey Fateev. This phone project keeps their engine as they wrote it, so later changes from them can still be merged.</p>
-    <p>The browser chat uses llama.cpp and wllama. Both are separate projects.</p>
-
-    <h2>License</h2>
-    <p>The engine and this project are under the <a href="https://github.com/Jalam1001/llm-asm-android/blob/main/LICENSE">MIT license</a>. Copyright 2026 Alexey Fateev and Jordan Ritter.</p>
-
-    <footer>
-      <p><a href="app/">Open the browser chat</a></p>
-    </footer>
-  </main>
-</body>
-</html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ASM Chat: From Intent to Silicon</title><meta name="description" content="ASM Chat: private AI on your phone, from intent to silicon. Android app, browser app, and the research direction behind them."><link rel="icon" href="favicon.svg"><meta name="theme-color" content="#087d79"><style>
+:root{color-scheme:light dark;--accent:#087d79;--muted:#64748b}*{box-sizing:border-box}body{margin:0;font:17px/1.75 system-ui,sans-serif;background:Canvas;color:CanvasText}main{max-width:850px;margin:auto;padding:clamp(20px,5vw,56px)}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.12;letter-spacing:-.035em;margin:.4em 0}h2{font-size:1.5rem;line-height:1.3;margin-top:2em}h3{font-size:1.1rem}a{color:LinkText;overflow-wrap:anywhere} .eyebrow{font-size:.78rem;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);font-weight:700}.lede{font-size:1.2rem}.links,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:24px 0}.tile,details{border:1px solid #87949b66;border-radius:12px;padding:16px}.tile strong{display:block;font-size:1.6rem;line-height:1.3}.tile small{display:block;margin-top:8px}.links a{display:block;border:1px solid #87949b88;border-radius:10px;padding:12px;text-decoration:none;font-weight:600}details{margin:12px 0}summary{cursor:pointer;font-weight:650}summary:focus-visible,a:focus-visible{outline:3px solid #20a39e;outline-offset:4px}.note{border-left:3px solid #20a39e;padding-left:16px;font-size:.95rem}li{margin:.65em 0}footer{border-top:1px solid #87949b66;margin-top:40px;padding-top:16px;font-size:.9rem}.refs{font-size:.93rem} .stack{display:grid;gap:5px;margin:16px 0}.layer{padding:8px 12px;border:1px solid #87949b66;border-radius:6px;text-align:center}.core{border:2px solid #20a39e;font-weight:700}@media print{body{font-size:11pt}main{padding:0}details{break-inside:avoid}}
+.topbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0 14px;border-bottom:1px solid #87949b66;margin-bottom:8px}
+.topbar .brand{font-weight:750;letter-spacing:-.01em;text-decoration:none;color:CanvasText;font-size:1.05rem}
+.topbar ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.topbar li{margin:0}
+.topbar a.lnk{display:inline-block;padding:6px 11px;border:1px solid #87949b88;border-radius:999px;text-decoration:none;font-size:.9rem;font-weight:600;line-height:1.4}
+.topbar a.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+figure.poster{margin:28px auto 8px;text-align:center}
+figure.poster img{display:block;width:100%;max-width:720px;height:auto;margin:0 auto;border-radius:14px;border:1px solid #87949b66;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.install{margin-top:3em;border-top:1px solid #87949b66;padding-top:8px}
+.install h2{margin-top:1.4em}
+.install h3{margin-top:1.6em}
+.install ol li{margin:.5em 0}
+.install .muted{color:var(--muted)}
+.install .btnrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:18px 0}
+.install .btnrow a{display:block;border:1px solid #87949b88;border-radius:10px;padding:12px;text-decoration:none;font-weight:600;text-align:center}
+.install .btnrow a.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.skiplink{position:absolute;left:-9999px}
+.skiplink:focus{left:12px;top:12px;background:Canvas;padding:8px;z-index:9}
+</style></head><body><a class="skiplink" href="#article">Skip to article</a><main>
+<nav class="topbar" aria-label="Get ASM Chat"><a class="brand" href="./">ASM Chat</a><ul><li><a class="lnk primary" href="https://github.com/Jalam1001/llm-asm-android/releases/latest/download/asm-chat-arm64-v8a-release.apk">Download Android APK</a></li><li><a class="lnk" href="app/">Browser app</a></li><li><a class="lnk" href="https://github.com/Jalam1001/llm-asm-android">Source code</a></li><li><a class="lnk" href="https://github.com/Jalam1001/llm-asm-android/releases">Releases</a></li><li><a class="lnk" href="#install">Install steps</a></li></ul></nav>
+<span id="article"></span><header><div class="eyebrow">Computational minimalism · Distributed intelligence</div><h1>ASM Chat: Private AI on Your Phone, From Intent to Silicon</h1><p>Javed Alam · Developed with GrokBot</p><p class="lede">What happens when we remove unnecessary software layers between human intent and the silicon that executes it? ASM Chat is an early, practical exploration of that question: a language model running locally on an ordinary smartphone through an assembly-language inference engine.</p></header>
+<p>ASM Chat is an Android application and browser-based web application built around two distinct inference implementations. The native Android application uses jpr5’s <em>llm.asm</em> engine [1], while the browser application uses llama.cpp compiled to WebAssembly [3, 4]. Both run a small Qwen3 language model on the device. The project reports offline operation after an initial model download, without requiring a remote inference service.</p>
+<nav class="links" aria-label="Project resources"><a href="https://github.com/Jalam1001/llm-asm-android/releases/latest/download/asm-chat-arm64-v8a-release.apk">Download Android APK</a><a href="https://jalam1001.github.io/llm-asm-android/app/">Open browser app</a><a href="https://jalam1001.github.io/llm-asm-android/">Explore project</a></nav>
+<figure class="poster"><a href="assets/asm-chat-poster.png"><img src="assets/asm-chat-poster.png" width="1199" height="1312" alt="ASM Chat poster: Private AI on Your Phone, From Intent to Silicon. A minimal, open architecture for personal and distributed AI, with the ASM Chat and Intent to Silicon projects, key ideas, and preliminary measured performance on a Samsung Galaxy S26." decoding="async"></a></figure>
+<h2>Who did what</h2><p><strong>The inference engine — jpr5.</strong> The Trusted Inference Engine, also known as llm.asm, builds on alesha-pro’s earlier x86-64 assembly implementation. ASM Chat originated as a fork of this MIT-licensed project and uses the upstream engine as its native inference foundation [1].</p><p><strong>The application — Javed Alam with GrokBot.</strong> The Android integration, browser application, project website, releases and architectural direction constitute the new application-level work. GrokBot implemented the software using Cursor coding agents under Javed Alam’s direction.</p><p><strong>The companion project — Intent to Silicon.</strong> This separate project was developed from scratch by Anthropic Duet, an AI coding agent working under Javed Alam’s direction, rather than by forking or porting the llm.asm engine [5].</p>
+<h2>Why computational minimalism matters</h2><p>Modern computing depends on layers of firmware, operating systems, libraries, runtimes, frameworks and, increasingly, remote services. These layers provide valuable abstractions, portability and security mechanisms, but not every application requires all of them. Each additional dependency can introduce resource costs, maintenance obligations and potential failure modes.</p><p>The native llm.asm engine illustrates an alternative. Its reported executable size is approximately 95 KB, with inference implemented in ARM assembly without Python, a conventional machine-learning framework, a GPU compute stack or the standard C library. This figure describes the engine executable, not the model weights, complete APK or runtime memory footprint. The Android application still depends on the underlying operating system, kernel and device firmware.</p>
+<h3>Explore the architectural differences</h3><p>Tap each implementation to examine its conceptual execution path. These are simplified architectural diagrams, not exhaustive dependency inventories.</p>
+<details open><summary>Native ASM Chat — reduced inference stack</summary><div class="stack"><div class="layer">Android application</div><div class="layer core">ARM assembly inference engine + model weights</div><div class="layer">Android / Linux kernel</div><div class="layer">Firmware and processor</div></div></details>
+<details><summary>Browser ASM Chat — portable, zero-install access</summary><div class="stack"><div class="layer">Web application</div><div class="layer core">llama.cpp / WebAssembly + model weights</div><div class="layer">Browser runtime</div><div class="layer">Operating system and hardware</div></div></details>
+<details><summary>Intent to Silicon — hardware-specific system</summary><div class="stack"><div class="layer">Application</div><div class="layer core">Generated kernel and boot code</div><div class="layer">Target hardware / firmware as required</div></div><p>The existing calculator demonstrations have been tested in emulators; a bare-metal AI inference system remains a future milestone.</p></details>
+<h2>What local inference offers</h2><ul><li><strong>Privacy:</strong> Local inference removes the need to transmit prompts to a remote model provider. Absolute privacy claims require verification of application permissions, network activity and other dependencies.</li><li><strong>Economic independence:</strong> No per-token cloud inference charge is required for local execution, although hardware, electricity and storage still have costs.</li><li><strong>Operational autonomy:</strong> Once the necessary model and application assets are available locally, inference can operate without a network connection.</li><li><strong>Auditability:</strong> A compact inference engine can reduce the amount of code that must be examined. Small size alone does not establish correctness or security.</li><li><strong>Resource efficiency:</strong> Removing unnecessary dependencies may reduce overhead. Actual energy savings, memory consumption and thermal behavior require measurement.</li></ul>
+<h2>From intent to silicon</h2><p>Intent to Silicon approaches computational minimalism from the hardware side. The objective is to translate a human specification into a complete, hardware-specific computational system: boot code, kernel and application, without a general-purpose operating system. Its reported v0.3 release implements a calculator for three target platforms: Raspberry Pi 3, the RISC-V Kendryte K230 and Orange Pi Zero 2. The generated system images are reported to be approximately 14–18 KB each and have so far been tested in emulators.</p><p>ASM Chat and Intent to Silicon approach the same architectural question from opposite directions. ASM Chat reduces the software dependencies required for AI inference. Intent to Silicon explores generating the underlying computational system directly from a specification of intent and target hardware.</p><p>Their convergence suggests a future workflow in which a person describes a task, identifies the hardware and an AI coding agent synthesizes the necessary application and runtime, including a local model when required. Such systems would be specialized rather than burdened by every capability of a general-purpose computing platform. The engineering challenge is to achieve this specialization without sacrificing required security, reliability or maintainability.</p><p>A concrete next milestone is to demonstrate a board costing under $100 that boots directly into a small language model without a general-purpose operating system. This is a proposed research objective, not a capability already demonstrated by either project.</p>
+<h2>Preliminary results — ASM Chat v0.1</h2><p>Both application variants reportedly use Qwen3-0.6B [2]. The following figures are preliminary measurements reported by the project on a Samsung Galaxy S26.</p><div class="metrics"><div class="tile">Native Android<strong>~70 tokens/s</strong><small>Reported initial response latency: ~0.1 s</small></div><div class="tile">Browser (4 threads)<strong>34.6 tokens/s</strong><small>Reported initial response latency: 0.3 s</small></div></div><p class="note">These figures are not independently reproduced. Model quantization, context length, native thread count, prompt length, warm-up conditions, timing definitions and repeated-trial statistics were not supplied in the source manuscript. Tokens are model-specific text units, not words. The figures should not be interpreted as a controlled comparison of assembly and WebAssembly implementations.</p><p>The browser version offers convenient access without an APK installation. The native version explores a leaner inference path. ASM Chat has been tested on one phone according to the project report. The original fork is preserved as <a href="https://github.com/Jalam1001/llm-asm-android-00">v0.0</a>.</p>
+<details><summary>Next experimental validation</summary><p>Record exact source revisions, model files and quantization, prompt and context lengths, thread counts, generation settings and device conditions. Measure prompt processing and generation separately, define time to first token, repeat trials, and report memory use, energy consumption and thermal behavior. Verify offline execution and inspect network activity. Publish the benchmark procedure and raw results for reproducibility.</p></details>
+<h2>Beyond the computing pyramid</h2><p>The broader significance of these projects lies in the architecture of distributed intelligence. As discussed in <em>Beyond the Computing Pyramid</em> [6], contemporary AI infrastructure concentrates substantial computational capacity in large data centers. Local inference offers a complementary architecture in which useful intelligence can reside on devices owned and controlled by individuals.</p><p>Three principles guide this research: computational minimalism, hardware-specific synthesis and distributed intelligence. The objective is not to eliminate all software abstractions or replace cloud computing universally, but to use only the computational infrastructure necessary for a particular task. Where local execution is sufficient, it can reduce dependence on centralized services and expand the range of environments in which AI is available.</p><p>ASM Chat is a modest working step toward that architecture. Intent to Silicon explores the foundations on which more specialized systems might eventually be built. Together they establish a research direction in which human intent, AI-assisted system synthesis and physical computing hardware become more closely connected.</p>
+<h2>References</h2><ol class="refs"><li>jpr5, <em>llm.asm / Trusted Inference Engine</em>. <a href="https://github.com/jpr5/llm.asm">Repository</a>; <a href="https://trustedinference.ai">Project website</a>. Based on <a href="https://github.com/alesha-pro/llm.asm">alesha-pro’s llm.asm</a>.</li><li>Qwen Team, <em>Qwen3-0.6B</em>. <a href="https://huggingface.co/Qwen/Qwen3-0.6B">Model card</a>; <a href="https://huggingface.co/Qwen/Qwen3-0.6B-GGUF">GGUF weights</a>.</li><li>ggml-org, <em>llama.cpp</em>. <a href="https://github.com/ggml-org/llama.cpp">Repository</a>.</li><li>ngxson, <em>wllama</em>. <a href="https://github.com/ngxson/wllama">Repository</a>; gzuidhof, <a href="https://github.com/gzuidhof/coi-serviceworker">coi-serviceworker</a>.</li><li>Javed Alam, <em>Intent to Silicon</em>. <a href="https://github.com/Jalam1001/intent-to-silicon">Repository</a>; <a href="https://jalam1001.github.io/intent-to-silicon/">Project site</a>.</li><li>Javed Alam, <em>Beyond the Computing Pyramid: The Emerging Age of Distributed Intelligence</em>. <a href="https://jalam1001.github.io/bio/articles/beyond-the-computing-pyramid/">Article</a>.</li><li>Javed Alam, <em>ASM Chat source</em>. <a href="https://github.com/Jalam1001/llm-asm-android">Repository</a>.</li></ol><section class="install" id="install" aria-labelledby="install-h">
+<h2 id="install-h">Install and use ASM Chat</h2>
+<div class="btnrow"><a class="primary" href="https://github.com/Jalam1001/llm-asm-android/releases/latest/download/asm-chat-arm64-v8a-release.apk">Download the Android app (APK)</a><a href="app/">Try the browser chat</a></div>
+<p class="muted">The download is one file, <strong>asm-chat-arm64-v8a-release.apk</strong>, for a Samsung Galaxy S26 and other ARM64 Android phones. You install it yourself. It is not in the Play Store.</p>
+<h3>Install the Android app on the phone</h3>
+<ol>
+<li>On the phone, open this page in Chrome and tap <strong>Download the Android app</strong>. If nothing downloads, the first release has not been published yet.</li>
+<li>If Android asks you to allow installs, choose <strong>Settings</strong> and turn on <strong>Allow from this source</strong> (sometimes called “Install unknown apps”) for Chrome. Then come back and tap the file.</li>
+<li>Tap <strong>Install</strong>.</li>
+<li>Play Protect may warn you, because this app did not come from the Play Store. Tap <strong>More details</strong>, then <strong>Install anyway</strong>. The app does not send your chat anywhere.</li>
+<li>Open <strong>Asm Chat</strong>. Leave <strong>Qwen3 0.6B</strong> selected and tap <strong>Download and start</strong>. Use Wi-Fi. The model is about 640 MB. After that, the chat works with no connection.</li>
+</ol>
+<h3>Two ways to run it, both on your device</h3>
+<p>The <strong>Android app</strong> uses an engine written in ARM64 assembly. That engine is <a href="https://github.com/jpr5/llm.asm">llm.asm</a>. It talks to the phone’s processor directly. There is no Python and no usual app library inside the engine.</p>
+<p>The <strong>browser chat</strong> cannot run that assembly program. It uses <a href="https://github.com/ggerganov/llama.cpp">llama.cpp</a>, compiled to WebAssembly, through <a href="https://github.com/ngxson/wllama">wllama</a>. The same kind of model file is downloaded into the browser and kept there.</p>
+<p>Either way, the answers are written on the device you are holding. There is no chat server in between.</p>
+<h3>What the model is</h3>
+<p>The usual model is Qwen3-0.6B, in the Q8_0 file from <a href="https://huggingface.co/Qwen/Qwen3-0.6B-GGUF">Hugging Face</a>. It is a small model. It is useful for everyday questions. It is not as strong as the large models that run in a data center. The model has its own license (Apache 2.0). It is downloaded when you need it. It is not inside the app file.</p>
+<h3>Credits</h3>
+<p>The assembly engine is <a href="https://github.com/jpr5/llm.asm">jpr5/llm.asm</a> by Jordan Ritter. That project grew from <a href="https://github.com/alesha-pro/llm.asm">alesha-pro/llm.asm</a> by Alexey Fateev. This phone project keeps their engine as they wrote it, so later changes from them can still be merged.</p>
+<p>The browser chat uses llama.cpp and wllama. Both are separate projects.</p>
+<h3>License</h3>
+<p>The engine and this project are under the <a href="https://github.com/Jalam1001/llm-asm-android/blob/main/LICENSE">MIT license</a>. Copyright 2026 Alexey Fateev and Jordan Ritter.</p>
+<p><a href="https://github.com/Jalam1001/llm-asm-android/blob/main/README.md">README on GitHub</a> · <a href="https://github.com/Jalam1001/llm-asm-android/releases">Releases</a> · <a href="app/">Open the browser chat</a></p>
+</section>
+<footer>Open research · Preliminary project results · ASM Chat v0.1</footer></main></body></html>
